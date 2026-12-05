@@ -7,239 +7,45 @@ format:
   dashboard:
     theme: [cosmo, dashboard-theme.scss]
     scrolling: true
-execute:
-  echo: false
-  warning: false
 ---
-
-<style>
-.card-body {
-    overflow: auto;
-}
-
-.card-body table {
-    font-size: 0.85rem;
-}
-
-.card-body td,
-.card-body th {
-    padding: 0.4rem 0.5rem;
-}
-
-.summary-label {
-    font-size: 16px;
-    color: #64748B;
-}
-
-.summary-number {
-    font-size: 28px;
-    font-weight: 700;
-    color: #041E42;
-    margin-top: 8px;
-    border-bottom: 3px solid #FF8200;
-    padding-bottom: 8px;
-}
-</style>
-
-```{python}
-#| include: false
-
-# =====================================================
-# DASHBOARD CONFIGURATION
-# =====================================================
-
-import pandas as pd
-import numpy as np
-import plotly.graph_objects as go
-import plotly.io as pio
-
-from plotly.subplots import make_subplots
-from pathlib import Path
-from statsmodels.tsa.stattools import adfuller
-from IPython.display import Markdown, HTML
-from tabulate import tabulate
-
-# Locate the project directories.
-
-ROOT = Path.cwd()
-
-if not (ROOT / "output" / "tables").exists():
-    ROOT = ROOT.parent
-
-DATA = ROOT / "data" / "clean"
-TABLES = ROOT / "output" / "tables"
-
-# Load existing research data and forecasting results.
-
-df = pd.read_csv(
-    DATA / "arimax_data.csv",
-    parse_dates=["date"]
-)
-
-comparison = pd.read_csv(
-    TABLES / "model_comparison.csv"
-)
-
-forecasts = pd.read_csv(
-    TABLES / "combined_forecasts.csv"
-)
-
-forecasts.columns = (
-    forecasts.columns.str.strip().str.lower()
-)
-
-forecasts["date"] = pd.to_datetime(
-    forecasts["date"]
-)
-
-forecasts = forecasts.sort_values("date")
-
-# Define training and testing samples.
-
-train = df[df["date"] < "2022-01-01"].copy()
-
-test = df[df["date"] >= "2022-01-01"].copy()
-
-best = comparison.loc[
-    comparison["MAE"].idxmin()
-]
-
-# UTEP color palette.
-
-NAVY = "#041E42"
-ORANGE = "#FF8200"
-SILVER = "#B1B3B3"
-
-palette = [NAVY, SILVER, ORANGE]
-
-pio.templates.default = "plotly_white"
-
-models = comparison["Model"].tolist()
-
-model_colors = {
-    model: palette[i % len(palette)]
-    for i, model in enumerate(models)
-}
-
-def display_table(data):
-    """Display a formatted research results table."""
-
-    return Markdown(
-        tabulate(
-            data.round(4),
-            headers="keys",
-            showindex=False,
-            tablefmt="pipe"
-        )
-    )
-
-def summary_card(label, value):
-    """Create a compact summary card without oversized icons."""
-
-    return HTML(
-        f"""
-        <div style="padding:12px;">
-            <div class="summary-label">{label}</div>
-            <div class="summary-number">{value}</div>
-        </div>
-        """
-    )
-
-def style_graph(fig, height=400):
-    """Apply consistent styling to interactive graphs."""
-
-    fig.update_layout(
-        height=height,
-        font=dict(
-            family="Arial",
-            size=12,
-            color=NAVY
-        ),
-        margin=dict(
-            l=65,
-            r=30,
-            t=55,
-            b=55
-        ),
-        paper_bgcolor="white",
-        plot_bgcolor="white",
-        hovermode="closest"
-    )
-
-    fig.update_xaxes(
-        showgrid=True,
-        gridcolor="#E5E7EB"
-    )
-
-    fig.update_yaxes(
-        showgrid=True,
-        gridcolor="#E5E7EB"
-    )
-
-    return fig
-```
 
 # Overview
 
-## Row {height=160px}
-
-```{python}
-#| title: "Sample Size"
-
-summary_card(
-    "Monthly observations",
-    len(df)
-)
-```
-
-```{python}
-#| title: "Sample Period"
-
-summary_card(
-    "Years",
-    f"{df['date'].min().year}–{df['date'].max().year}"
-)
-```
-
-```{python}
-#| title: "Forecasting Models"
-
-summary_card(
-    "Models evaluated",
-    len(comparison)
-)
-```
-
 ## Row {height=220px}
 
-::: {.card title="Research Question and Objective"}
+```{python}
+#| content: valuebox
+#| title: "Observations"
+#| icon: calendar3
+#| color: primary
 
-**Research Question**
+import pandas as pd
 
-Does incorporating inflation and interest rate differentials between Mexico and the United States improve USD/MXN exchange rate forecasts compared with models based exclusively on historical exchange rate observations?
+df = pd.read_csv(
+    "../data/clean/arimax_data.csv",
+    parse_dates=["date"]
+)
 
-**Research Objective**
-
-Evaluate whether economic fundamentals improve exchange rate forecasting accuracy and provide useful information for businesses exposed to international currency risk.
-
-:::
-
-## Row {height=650px}
+dict(value=len(df))
+```
 
 ```{python}
-#| title: "Historical Exchange Rate and Economic Fundamentals"
+#| content: valuebox
+#| title: "Date Range"
+#| icon: clock-history
+#| color: secondary
 
-fig = make_subplots(
-    rows=3,
-    cols=1,
-    shared_xaxes=True,
-    vertical_spacing=0.09,
-    subplot_titles=[
-        "USD/MXN Exchange Rate",
-        "Inflation Differential",
-        "Interest Rate Differential"
-    ]
-)
+start_yr = df["date"].min().strftime("%Y")
+end_yr = df["date"].max().strftime("%Y")
+
+dict(value=f"'{start_yr[2:]}–'{end_yr[2:]}")
+```
+
+```{python}
+#| content: valuebox
+#| title: "Variables"
+#| icon: bar-chart-line
+#| color: "#FF8200"
 
 variables = [
     "exchange_rate",
@@ -247,80 +53,81 @@ variables = [
     "interest_diff"
 ]
 
-colors = [
-    NAVY,
-    ORANGE,
-    "#64748B"
-]
-
-# Plot each variable separately because measurement units differ.
-
-for i, variable in enumerate(variables):
-
-    fig.add_trace(
-        go.Scatter(
-            x=df["date"],
-            y=df[variable],
-            mode="lines",
-            line=dict(
-                color=colors[i],
-                width=2
-            ),
-            showlegend=False
-        ),
-        row=i+1,
-        col=1
-    )
-
-fig.update_yaxes(
-    title_text="MXN per USD",
-    row=1,
-    col=1
-)
-
-fig.update_yaxes(
-    title_text="Percentage points",
-    row=2,
-    col=1
-)
-
-fig.update_yaxes(
-    title_text="Percentage points",
-    row=3,
-    col=1
-)
-
-fig.update_xaxes(
-    title_text="Year",
-    row=3,
-    col=1
-)
-
-# Mark the beginning of out-of-sample testing.
-
-for row in range(1, 4):
-
-    fig.add_vline(
-        x=pd.Timestamp("2022-01-01").timestamp() * 1000,
-        line_dash="dash",
-        line_color="gray",
-        row=row,
-        col=1
-    )
-
-fig = style_graph(fig, height=570)
-
-fig.show()
+dict(value=len(variables))
 ```
 
-## Row {height=350px}
-
-### Column {width=70%}
+## Row {height=450px}
 
 ```{python}
-#| title: "Stationarity Tests"
+#| title: "Exchange Rate and Economic Fundamentals"
 
-# Use the training sample for stationarity testing.
+import matplotlib.pyplot as plt
+
+plt.rcParams["figure.figsize"] = (11, 4)
+
+tab10 = plt.get_cmap("tab10")
+
+colors = {
+    "exchange_rate": tab10(0),
+    "inflation_diff": tab10(1),
+    "interest_diff": tab10(2)
+}
+
+labels = {
+    "exchange_rate": "USD/MXN Exchange Rate",
+    "inflation_diff": "Inflation Differential",
+    "interest_diff": "Interest Rate Differential"
+}
+
+fig, ax = plt.subplots()
+
+for var in variables:
+
+    ax.plot(
+        df["date"],
+        df[var],
+        label=labels[var],
+        color=colors[var],
+        linewidth=1.2
+    )
+
+ax.legend(
+    loc="upper left",
+    frameon=False
+)
+
+ax.set_xlim(
+    df["date"].min(),
+    df["date"].max()
+)
+
+ax.axvline(
+    pd.Timestamp("2022-01-01"),
+    color="gray",
+    linestyle="--",
+    linewidth=1
+)
+
+ax.set_xlabel("Year")
+
+plt.tight_layout()
+plt.show()
+```
+
+## Row {height=480px}
+
+### Column {width=60%}
+
+```{python}
+#| title: "Stationarity (ADF Test)"
+
+from statsmodels.tsa.stattools import adfuller
+from tabulate import tabulate
+from IPython.display import Markdown
+
+train = df[df["date"] < "2022-01-01"].copy()
+
+test = df[df["date"] >= "2022-01-01"].copy()
 
 series = {
     "Exchange Rate":
@@ -341,7 +148,7 @@ series = {
 
 rows = []
 
-for name, values in series.items():
+for var, values in series.items():
 
     result = adfuller(
         values.dropna(),
@@ -355,11 +162,9 @@ for name, values in series.items():
     )
 
     rows.append([
-        name,
-        round(result[0], 4),
-        "< 0.0001"
-        if result[1] < 0.0001
-        else f"{result[1]:.4f}",
+        var,
+        f"{result[0]:.3f}",
+        f"{result[1]:.4f}",
         verdict
     ])
 
@@ -367,70 +172,124 @@ adf_table = pd.DataFrame(
     rows,
     columns=[
         "Variable",
-        "ADF Statistic",
+        "ADF Stat",
         "p-value",
         "Result"
     ]
 )
 
-display_table(adf_table)
-```
-
-### Column {width=30%}
-
-```{python}
-#| title: "Training Sample"
-
-summary_card(
-    "January 2005 – December 2021",
-    len(train)
+Markdown(
+    tabulate(
+        adf_table,
+        showindex=False,
+        headers=adf_table.columns
+    )
 )
 ```
 
-```{python}
-#| title: "Testing Sample"
+### Column {width=40%}
 
-summary_card(
-    "January 2022 – December 2024",
-    len(test)
-)
+```{python}
+#| content: valuebox
+#| title: "Training Observations"
+#| icon: database
+#| color: secondary
+
+dict(value=len(train))
 ```
+
+```{python}
+#| content: valuebox
+#| title: "Testing Observations"
+#| icon: bar-chart-line
+#| color: "#FF8200"
+
+dict(value=len(test))
+```
+
 
 # Model Results
 
-## Row {.tabset}
+## Row {.tabset height=850px}
 
 ### Random Walk
 
-::: {.card title="Model Specification"}
-
-The Random Walk without drift serves as the benchmark model.
+The Random Walk without drift serves as the benchmark for evaluating exchange rate forecasting performance.
 
 $$
 \hat{S}_t = S_{t-1}
 $$
 
-The model uses the previous month's observed exchange rate to forecast the following month.
-
-It provides a benchmark for evaluating whether more complex forecasting models improve predictive accuracy.
-
-:::
+The model assumes that the best forecast for the following month is the most recently observed exchange rate.
 
 ```{python}
-#| title: "Random Walk Performance"
+#| title: "Random Walk Forecasting Performance"
 
 rw_metrics = pd.read_csv(
-    TABLES / "random_walk_metrics.csv"
+    "../output/tables/random_walk_metrics.csv"
 )
 
-display_table(rw_metrics)
+Markdown(
+    tabulate(
+        rw_metrics.round(4),
+        showindex=False,
+        headers=rw_metrics.columns
+    )
+)
+```
+
+```{python}
+#| title: "Random Walk Forecasts"
+
+rw = pd.read_csv(
+    "../output/tables/random_walk_forecasts.csv"
+)
+
+rw.columns = rw.columns.str.strip().str.lower()
+
+rw["date"] = pd.to_datetime(rw["date"])
+
+fig, ax = plt.subplots(figsize=(11, 4))
+
+ax.plot(
+    rw["date"],
+    rw["actual"],
+    label="Actual",
+    color="#041E42",
+    linewidth=2
+)
+
+ax.plot(
+    rw["date"],
+    rw["forecast"],
+    label="Random Walk",
+    color="#FF8200",
+    linestyle="--"
+)
+
+ax.fill_between(
+    rw["date"],
+    rw["lower_95"],
+    rw["upper_95"],
+    color="gray",
+    alpha=0.2,
+    label="95% Prediction Interval"
+)
+
+ax.set_ylabel("MXN per USD")
+ax.set_xlabel("Year")
+ax.legend(frameon=False)
+ax.grid(alpha=0.2)
+
+plt.tight_layout()
+plt.show()
 ```
 
 ### ARIMA
 
-::: {.card title="Model Specification"}
+The ARIMA model forecasts exchange rate movements using historical observations.
 
-The ARIMA(2,1,0) model was selected based on the lowest Akaike Information Criterion among the candidate models evaluated.
+The ARIMA(2,1,0) specification was selected based on the lowest Akaike Information Criterion (AIC).
 
 $$
 \Delta S_t =
@@ -439,35 +298,88 @@ $$
 +\varepsilon_t
 $$
 
-The model captures historical exchange rate dynamics without incorporating external economic variables.
-
-:::
-
 ```{python}
 #| title: "ARIMA Model Selection"
 
 arima_selection = pd.read_csv(
-    TABLES / "arima_model_selection.csv"
+    "../output/tables/arima_model_selection.csv"
 )
 
-display_table(arima_selection)
+Markdown(
+    tabulate(
+        arima_selection.round(4),
+        showindex=False,
+        headers=arima_selection.columns
+    )
+)
 ```
 
 ```{python}
-#| title: "Estimated ARIMA Coefficients"
+#| title: "ARIMA Estimated Coefficients"
 
 arima_coef = pd.read_csv(
-    TABLES / "arima_coefficients.csv"
+    "../output/tables/arima_coefficients.csv"
 )
 
-display_table(arima_coef)
+Markdown(
+    tabulate(
+        arima_coef.round(4),
+        showindex=False,
+        headers=arima_coef.columns
+    )
+)
+```
+
+```{python}
+#| title: "ARIMA Forecasts"
+
+arima = pd.read_csv(
+    "../output/tables/arima_forecasts.csv"
+)
+
+arima.columns = arima.columns.str.strip().str.lower()
+
+arima["date"] = pd.to_datetime(arima["date"])
+
+fig, ax = plt.subplots(figsize=(11, 4))
+
+ax.plot(
+    arima["date"],
+    arima["actual"],
+    label="Actual",
+    color="#041E42",
+    linewidth=2
+)
+
+ax.plot(
+    arima["date"],
+    arima["forecast"],
+    label="ARIMA",
+    color="#FF8200",
+    linestyle="--"
+)
+
+ax.fill_between(
+    arima["date"],
+    arima["lower_95"],
+    arima["upper_95"],
+    color="gray",
+    alpha=0.2,
+    label="95% Prediction Interval"
+)
+
+ax.set_ylabel("MXN per USD")
+ax.set_xlabel("Year")
+ax.legend(frameon=False)
+ax.grid(alpha=0.2)
+
+plt.tight_layout()
+plt.show()
 ```
 
 ### ARIMAX
 
-::: {.card title="Model Specification"}
-
-The ARIMAX model incorporates economic fundamentals into the forecasting framework.
+The ARIMAX model extends the ARIMA framework by incorporating inflation and interest rate differentials between Mexico and the United States.
 
 $$
 \Delta S_t =
@@ -490,465 +402,121 @@ Where:
 - Both economic fundamentals are lagged by two months.
 - The inflation differential is first-differenced.
 
-The lag structure reduces the risk of using information unavailable at the forecast date.
-
-:::
-
 ```{python}
-#| title: "Estimated ARIMAX Coefficients"
+#| title: "ARIMAX Estimated Coefficients"
 
 arimax_coef = pd.read_csv(
-    TABLES / "arimax_coefficients.csv"
+    "../output/tables/arimax_coefficients.csv"
 )
 
-display_table(arimax_coef)
+Markdown(
+    tabulate(
+        arimax_coef.round(4),
+        showindex=False,
+        headers=arimax_coef.columns
+    )
+)
 ```
 
-::: {.card title="Economic Interpretation"}
+```{python}
+#| title: "ARIMAX Forecasts"
 
-Neither economic fundamental was statistically significant at the 5% level.
+arimax = pd.read_csv(
+    "../output/tables/arimax_forecasts.csv"
+)
 
-The estimated results suggest that inflation and interest rate differentials provided limited additional predictive information within the selected model specification.
+arimax.columns = arimax.columns.str.strip().str.lower()
 
-:::
+arimax["date"] = pd.to_datetime(arimax["date"])
+
+fig, ax = plt.subplots(figsize=(11, 4))
+
+ax.plot(
+    arimax["date"],
+    arimax["actual"],
+    label="Actual",
+    color="#041E42",
+    linewidth=2
+)
+
+ax.plot(
+    arimax["date"],
+    arimax["forecast"],
+    label="ARIMAX",
+    color="#FF8200",
+    linestyle="--"
+)
+
+ax.fill_between(
+    arimax["date"],
+    arimax["lower_95"],
+    arimax["upper_95"],
+    color="gray",
+    alpha=0.2,
+    label="95% Prediction Interval"
+)
+
+ax.set_ylabel("MXN per USD")
+ax.set_xlabel("Year")
+ax.legend(frameon=False)
+ax.grid(alpha=0.2)
+
+plt.tight_layout()
+plt.show()
+```
+
+**Economic Interpretation**
+
+Neither economic fundamental was statistically significant at the 5% level, suggesting that their inclusion provided limited additional predictive information within the selected model specification.
 
 ### Residual Diagnostics
 
 ```{python}
-#| title: "ARIMA Residual Tests"
+#| title: "ARIMA Residual Diagnostics"
 
 arima_tests = pd.read_csv(
-    TABLES / "arima_residual_tests.csv"
+    "../output/tables/arima_residual_tests.csv"
 )
 
-display_table(arima_tests)
+Markdown(
+    tabulate(
+        arima_tests.round(4),
+        showindex=False,
+        headers=arima_tests.columns
+    )
+)
 ```
 
 ```{python}
-#| title: "ARIMAX Residual Tests"
+#| title: "ARIMAX Residual Diagnostics"
 
 arimax_tests = pd.read_csv(
-    TABLES / "arimax_residual_tests.csv"
+    "../output/tables/arimax_residual_tests.csv"
 )
 
-display_table(arimax_tests)
-```
-
-::: {.card title="Diagnostic Interpretation"}
-
-The Ljung-Box tests do not reject the absence of residual autocorrelation at the reported lags for either model.
-
-The ARIMAX residuals exhibit evidence of non-normality and heteroskedasticity.
-
-:::
-
-# Forecast Comparison
-
-## Row {height=160px}
-
-```{python}
-#| title: "Best Performing Model"
-
-summary_card(
-    "Based on MAE",
-    best["Model"]
+Markdown(
+    tabulate(
+        arimax_tests.round(4),
+        showindex=False,
+        headers=arimax_tests.columns
+    )
 )
 ```
 
-```{python}
-#| title: "Lowest MAE"
+**Interpretation**
 
-summary_card(
-    "MXN per USD",
-    f"{comparison['MAE'].min():.4f}"
-)
-```
+The Ljung-Box tests do not reject the absence of residual autocorrelation at the reported lags for either model. However, the ARIMAX residuals exhibit evidence of non-normality and heteroskedasticity.
+
+### Model Comparison
 
 ```{python}
-#| title: "Lowest RMSE"
+#| title: "Forecasting Performance"
 
-summary_card(
-    "MXN per USD",
-    f"{comparison['RMSE'].min():.4f}"
-)
-```
-
-## Row {.tabset}
-
-### Forecast Accuracy
-
-```{python}
-#| title: "Forecast Accuracy Comparison"
-
-fig = make_subplots(
-    rows=1,
-    cols=2,
-    subplot_titles=[
-        "Mean Absolute Error",
-        "Root Mean Squared Error"
-    ]
+comparison = pd.read_csv(
+    "../output/tables/model_comparison.csv"
 )
 
-for i, metric in enumerate(["MAE", "RMSE"]):
-
-    fig.add_trace(
-        go.Bar(
-            x=comparison["Model"],
-            y=comparison[metric],
-            marker_color=[
-                model_colors[m]
-                for m in comparison["Model"]
-            ],
-            text=comparison[metric].round(4),
-            textposition="outside",
-            showlegend=False
-        ),
-        row=1,
-        col=i+1
-    )
-
-    fig.update_yaxes(
-        title_text="MXN per USD",
-        range=[
-            0,
-            comparison[metric].max() * 1.25
-        ],
-        row=1,
-        col=i+1
-    )
-
-fig = style_graph(fig, height=400)
-
-fig.show()
-```
-
-```{python}
-#| title: "Forecast Performance Metrics"
-
-metrics = [
-    "Model",
-    "MAE",
-    "RMSE",
-    "MAPE",
-    "Coverage_95",
-    "Average_Interval_Width"
-]
-
-display_metrics = comparison[metrics].copy()
-
-display_metrics = display_metrics.rename(
-    columns={
-        "MAPE": "MAPE (%)",
-        "Coverage_95": "Coverage (%)",
-        "Average_Interval_Width": "Interval Width"
-    }
-)
-
-display_table(display_metrics)
-```
-
-::: {.card title="Interpretation"}
-
-The Random Walk achieved the lowest MAE, RMSE and MAPE during the out-of-sample testing period.
-
-Neither ARIMA nor ARIMAX improved point forecasting accuracy relative to the benchmark.
-
-:::
-
-### Interactive Forecasts
-
-```{python}
-#| title: "Actual vs. Forecasted Exchange Rate"
-
-# Embed all forecast observations directly in the Plotly graph.
-# No external browser CSV requests are required.
-
-forecast_models = forecasts["model"].unique().tolist()
-
-fig = go.Figure()
-
-for i, model in enumerate(forecast_models):
-
-    subset = forecasts[
-        forecasts["model"] == model
-    ].sort_values("date")
-
-    visible = (i == 0)
-
-    # Lower prediction interval.
-
-    fig.add_trace(
-        go.Scatter(
-            x=subset["date"],
-            y=subset["lower_95"],
-            mode="lines",
-            line=dict(width=0),
-            showlegend=False,
-            hoverinfo="skip",
-            visible=visible
-        )
-    )
-
-    # Upper prediction interval and shaded area.
-
-    fig.add_trace(
-        go.Scatter(
-            x=subset["date"],
-            y=subset["upper_95"],
-            mode="lines",
-            line=dict(width=0),
-            fill="tonexty",
-            fillcolor="rgba(177,179,179,0.35)",
-            name="95% Prediction Interval",
-            visible=visible
-        )
-    )
-
-    # Actual exchange rate.
-
-    fig.add_trace(
-        go.Scatter(
-            x=subset["date"],
-            y=subset["actual"],
-            mode="lines",
-            name="Actual",
-            line=dict(
-                color=NAVY,
-                width=3
-            ),
-            visible=visible
-        )
-    )
-
-    # Forecasted exchange rate.
-
-    fig.add_trace(
-        go.Scatter(
-            x=subset["date"],
-            y=subset["forecast"],
-            mode="lines+markers",
-            name="Forecast",
-            line=dict(
-                color=ORANGE,
-                width=2
-            ),
-            visible=visible
-        )
-    )
-
-# Create an interactive model-selection dropdown.
-
-buttons = []
-
-for i, model in enumerate(forecast_models):
-
-    visibility = [
-        False
-    ] * len(fig.data)
-
-    visibility[i*4:i*4+4] = [
-        True,
-        True,
-        True,
-        True
-    ]
-
-    buttons.append(
-        dict(
-            label=model,
-            method="update",
-            args=[
-                {"visible": visibility},
-                {
-                    "title":
-                    f"{model}: Actual vs. Forecast"
-                }
-            ]
-        )
-    )
-
-fig.update_layout(
-    title=f"{forecast_models[0]}: Actual vs. Forecast",
-    updatemenus=[
-        dict(
-            buttons=buttons,
-            direction="down",
-            x=0,
-            y=1.25,
-            xanchor="left",
-            yanchor="top",
-            showactive=True
-        )
-    ],
-    xaxis_title="Date",
-    yaxis_title="MXN per USD",
-    legend=dict(
-        orientation="h",
-        y=-0.2
-    )
-)
-
-fig = style_graph(fig, height=500)
-
-fig.update_layout(
-    margin=dict(
-        l=65,
-        r=30,
-        t=110,
-        b=100
-    )
-)
-
-fig.show()
-```
-
-::: {.card title="Graph Interpretation"}
-
-Use the dropdown menu to select a forecasting model.
-
-- Navy line: actual exchange rate.
-- Orange line: forecasted exchange rate.
-- Shaded area: 95% prediction interval.
-
-The graph displays historical one-month-ahead forecasts from January 2022 to December 2024.
-
-Hover over the observations to examine individual values.
-
-:::
-
-### Prediction Intervals
-
-```{python}
-#| title: "Average Prediction Interval Width"
-
-fig = go.Figure(
-    go.Bar(
-        x=comparison["Model"],
-        y=comparison["Average_Interval_Width"],
-        marker_color=[
-            model_colors[m]
-            for m in comparison["Model"]
-        ],
-        text=comparison[
-            "Average_Interval_Width"
-        ].round(4),
-        textposition="outside"
-    )
-)
-
-fig.update_layout(
-    yaxis_title="Interval Width (MXN per USD)"
-)
-
-fig.update_yaxes(
-    range=[
-        0,
-        comparison[
-            "Average_Interval_Width"
-        ].max() * 1.25
-    ]
-)
-
-fig = style_graph(fig, height=400)
-
-fig.show()
-```
-
-```{python}
-#| title: "Prediction Interval Coverage"
-
-coverage = comparison[
-    [
-        "Model",
-        "Coverage_95",
-        "Average_Interval_Width"
-    ]
-].copy()
-
-coverage = coverage.rename(
-    columns={
-        "Coverage_95": "Coverage (%)",
-        "Average_Interval_Width": "Average Width"
-    }
-)
-
-display_table(coverage)
-```
-
-::: {.card title="Interpretation"}
-
-All three models achieved approximately 94.44% empirical coverage during the testing period.
-
-ARIMAX produced narrower average prediction intervals despite having larger point forecasting errors.
-
-Prediction intervals provide additional information about exchange rate uncertainty.
-
-:::
-
-### Statistical Comparison
-
-```{python}
-#| title: "Diebold-Mariano Tests"
-
-dm_tests = pd.read_csv(
-    TABLES / "diebold_mariano_tests.csv"
-)
-
-display_table(dm_tests)
-```
-
-::: {.card title="Statistical Interpretation"}
-
-The Diebold-Mariano test evaluates whether differences in forecasting accuracy are statistically significant.
-
-The Random Walk outperformed ARIMAX under absolute-error loss, even after adjusting for multiple comparisons.
-
-However, statistically significant differences were not observed across all model comparisons and loss functions.
-
-:::
-
-# Conclusions
-
-## Row {height=400px}
-
-### Column {width=50%}
-
-::: {.card title="Main Findings"}
-
-- The Random Walk achieved the lowest forecasting errors during the testing period.
-
-- ARIMA did not outperform the Random Walk benchmark.
-
-- Incorporating inflation and interest rate differentials did not improve one-month-ahead point forecasting accuracy.
-
-- Neither economic fundamental was statistically significant at the 5% level.
-
-- ARIMAX produced the narrowest average prediction intervals.
-
-These results demonstrate that greater model complexity does not necessarily translate into better exchange rate forecasts.
-
-:::
-
-### Column {width=50%}
-
-::: {.card title="Economic Interpretation"}
-
-Economic fundamentals may influence exchange rate determination without necessarily improving short-term forecasting accuracy.
-
-The results are consistent with the difficulty of outperforming simple exchange rate forecasting benchmarks.
-
-From a practical perspective, businesses should evaluate forecasting models against simple benchmarks and consider prediction uncertainty when making international financial decisions.
-
-The findings apply to the selected model specifications and evaluation period.
-
-:::
-
-## Row {height=400px}
-
-```{python}
-#| title: "Final Model Performance"
-
-final_metrics = comparison[
+metrics = comparison[
     [
         "Model",
         "MAE",
@@ -957,54 +525,68 @@ final_metrics = comparison[
         "Coverage_95",
         "Average_Interval_Width"
     ]
-].copy()
+]
 
-final_metrics = final_metrics.rename(
-    columns={
-        "MAPE": "MAPE (%)",
-        "Coverage_95": "Coverage (%)",
-        "Average_Interval_Width": "Interval Width"
-    }
+Markdown(
+    tabulate(
+        metrics.round(4),
+        showindex=False,
+        headers=metrics.columns
+    )
 )
-
-display_table(final_metrics)
 ```
 
-## Row {height=350px}
+```{python}
+#| title: "Mean Absolute Error Comparison"
 
-### Column {width=50%}
+fig, ax = plt.subplots(figsize=(10, 4))
 
-::: {.card title="Future Research"}
+bars = ax.bar(
+    comparison["Model"],
+    comparison["MAE"],
+    color=["#041E42", "#B1B3B3", "#FF8200"],
+    width=0.5
+)
 
-Future research could extend the forecasting framework through:
+ax.bar_label(
+    bars,
+    fmt="%.4f",
+    padding=5
+)
 
-- GARCH volatility forecasting.
-- Monte Carlo simulations.
-- Value at Risk and Expected Shortfall.
-- Currency hedging strategies.
-- Additional economic fundamentals.
-- Longer forecasting horizons.
+ax.set_ylabel("Mean Absolute Error")
+ax.set_ylim(0, comparison["MAE"].max() * 1.25)
 
-:::
+ax.grid(axis="y", alpha=0.2)
 
-### Column {width=50%}
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
 
-::: {.card title="Data Sources"}
+plt.tight_layout()
+plt.show()
+```
 
-- [USD/MXN Exchange Rate — FRED](https://fred.stlouisfed.org/series/EXMXUS)
+```{python}
+#| title: "Diebold-Mariano Tests"
 
-- [Mexican CPI — Banco de México](https://www.banxico.org.mx/SieInternet/)
+dm_tests = pd.read_csv(
+    "../output/tables/diebold_mariano_tests.csv"
+)
 
-- [US CPI — FRED](https://fred.stlouisfed.org/series/CPIAUCNS)
+Markdown(
+    tabulate(
+        dm_tests.round(4),
+        showindex=False,
+        headers=dm_tests.columns
+    )
+)
+```
 
-- [Mexican Interest Rate — FRED](https://fred.stlouisfed.org/series/IRSTCI01MXM156N)
+**Main Findings**
 
-- [US Interest Rate — FRED](https://fred.stlouisfed.org/series/IRSTCI01USM156N)
+The Random Walk achieved the lowest MAE, RMSE and MAPE during the out-of-sample testing period.
 
-**ECON-5371 — Time Series Forecasting**
+Incorporating economic fundamentals did not improve one-month-ahead point forecasting accuracy relative to the benchmark.
 
-The University of Texas at El Paso
+The Random Walk also outperformed ARIMAX under absolute-error loss after adjusting for multiple statistical comparisons.
 
-[GitHub Repository](https://github.com/sebastianmaciasvazquez-bot/Econforecasting)
-
-:::
