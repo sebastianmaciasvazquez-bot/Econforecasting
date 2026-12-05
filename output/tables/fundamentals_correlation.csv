@@ -1,0 +1,4 @@
+,exchange_rate_change,inflation_diff_lag2,interest_diff_lag2
+exchange_rate_change,1.0,-0.08268928375527054,-0.004193360615252412
+inflation_diff_lag2,-0.08268928375527054,1.0,0.3565769255367468
+interest_diff_lag2,-0.004193360615252412,0.3565769255367468,1.0
